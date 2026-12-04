@@ -54,10 +54,13 @@ Troubleshooting log: `%LOCALAPPDATA%\MSFS-CursorKeeper\keeper.log`
 
 ## Build from source
 
-Any Windows 10/11 machine has the compiler; nothing to install:
+The compiler is `csc.exe` — it ships with the .NET Framework, which is preinstalled on
+any supported Windows (the exact folder under `%WINDIR%\Microsoft.NET\` depends on the
+installed version; the latest .NET Framework is available
+[from Microsoft](https://dotnet.microsoft.com/en-us/download/dotnet-framework)):
 
 ```
-%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe -nologo -target:winexe ^
+csc.exe -nologo -target:winexe ^
   -win32icon:icon.ico -out:msfs-cursor-keeper.exe keeper.cs keeper-attrs.cs
 ```
 
