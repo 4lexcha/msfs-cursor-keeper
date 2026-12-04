@@ -2,3 +2,6 @@
 README-ru.md
 flightsim-to-description.md
 *.log
+
+# the binary is distributed via GitHub Releases, not the source tree
+msfs-cursor-keeper.exe
