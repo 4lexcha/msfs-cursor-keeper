@@ -91,7 +91,7 @@ build 26300+: `CURSORINFO.cbSize` is 24 there, not 16 — passing 16 fails with
 
 ## Links
 
-- flightsim.to page: _pending publication_
+- flightsim.to page: [Cursor Keeper – Mouse Cursor Fix](https://flightsim.to/addon/120959/cursor-keeper-mouse-cursor-fix)
 
 ## License
 
