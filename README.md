@@ -26,6 +26,8 @@ matters.
   mouse. Never injects clicks, never fights your aim.
 - **Self-contained.** A single ~19 KB executable: no runtimes, no scripts, no DLL
   injection.
+- **Visible in the tray.** While running it shows a small plane-and-cursor icon in the
+  system tray; right-click gives **Open log** / **Exit**.
 - **Lifecycle handled.** Launch it with the simulator via MFSAppsControl (or any
   launcher). Even if nothing stops it, it shuts itself down about a minute after the sim
   closes. Only one instance can run at a time.
