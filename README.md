@@ -43,7 +43,8 @@ matters.
    enable launching together with the simulator.
 3. That's it. Fly.
 
-Troubleshooting log: `%LOCALAPPDATA%\MSFS-CursorKeeper\keeper.log`
+Troubleshooting log: `%LOCALAPPDATA%\MSFS-CursorKeeper\keeper.log` (auto-pruned: entries
+older than 30 days are removed automatically).
 
 ### Command-line options (optional)
 
@@ -52,6 +53,8 @@ Troubleshooting log: `%LOCALAPPDATA%\MSFS-CursorKeeper\keeper.log`
 | `-nudgegapms` | 30 | pause between the +1 and −1 pixel moves |
 | `-maxminutes` / `-maxseconds` | 0 = no limit | auto-stop after a time limit (testing) |
 | `-dryrun` | off | log decisions without injecting anything |
+| `-logdays` | 30 | log retention in days: entries older than N days are pruned at startup and once a day (0 = keep everything) |
+| `-clearlog` | off | wipe the log file at startup |
 | `-log` | see above | log file path |
 
 ## Build from source
