@@ -5,3 +5,8 @@ flightsim-to-description.md
 
 # the binary is distributed via GitHub Releases, not the source tree
 msfs-cursor-keeper.exe
+
+# local release artifacts (live on flightsim.to and GitHub Releases)
+cursor-keeper-v2.3.0.0.zip
+cursor-keeper-cover.png
+Screenshot*.png

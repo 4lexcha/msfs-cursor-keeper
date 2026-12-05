@@ -7,10 +7,12 @@
 // Build: csc /nologo /target:winexe /out:msfs-cursor-keeper.exe keeper.cs
 using System;
 using System.Diagnostics;
+using System.Drawing;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
+using System.Windows.Forms;
 
 static class Keeper {
   public delegate IntPtr WndProcDelegate(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
@@ -58,7 +60,11 @@ static class Keeper {
   static int PendWheel = 0;
   static string LogPath = "";
   static object LogLock = new object();
-  const string Version = "2.1";
+  static NotifyIcon tray = null;
+  static int LogDays = 30;
+  static bool ClearLog = false;
+  static DateTime lastRotationDate = DateTime.Now.Date;
+  const string Version = "2.3";
 
   static IntPtr WndProc(IntPtr h, uint msg, IntPtr wParam, IntPtr lParam) {
     if (msg == 0x00FF) {
@@ -131,6 +137,37 @@ static class Keeper {
     return n;
   }
 
+  // Age-based log pruning: removes lines whose leading timestamp (dd.MM.yyyy HH:mm:ss.fff)
+  // is older than LogDays. Unrecognized lines are kept. Runs at startup and once per calendar day.
+  static void RotateLog() {
+    if (LogDays <= 0) return;   // 0 = keep everything
+    try {
+      if (!File.Exists(LogPath)) return;
+      DateTime cutoff = DateTime.Now.AddDays(-LogDays);
+      string[] lines = File.ReadAllLines(LogPath);
+      StringBuilder keep = new StringBuilder();
+      int removed = 0;
+      foreach (string line in lines) {
+        DateTime ts = DateTime.MinValue;
+        bool parsed = line.Length > 23 &&
+          DateTime.TryParseExact(line.Substring(0, 23), "dd.MM.yyyy HH:mm:ss.fff",
+            System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out ts);
+        if (parsed && ts < cutoff) { removed++; continue; }
+        keep.AppendLine(line);
+      }
+      if (removed > 0) {
+        File.WriteAllText(LogPath, keep.ToString(), new UTF8Encoding(false));
+        W("log rotation: removed " + removed + " line(s) older than " + LogDays + " day(s)");
+      }
+    } catch (Exception ex) { try { W("log rotation failed: " + ex.Message); } catch { } }
+  }
+
+  static void HideTray() {
+    try {
+      if (tray != null) { tray.Visible = false; tray.Dispose(); tray = null; }
+    } catch { }
+  }
+
   static void W(string s) {
     try {
       string line = DateTime.Now.ToString("dd.MM.yyyy HH:mm:ss.fff") + " " + s;
@@ -138,6 +175,7 @@ static class Keeper {
     } catch { }
   }
 
+  [STAThread]
   static int Main(string[] args) {
     bool dryRun = false, quiet = false;
     int gap = 30, maxMin = 0, maxSec = 0;
@@ -149,6 +187,8 @@ static class Keeper {
       else if (a == "maxseconds" && i + 1 < args.Length) { int.TryParse(args[++i], out maxSec); }
       else if (a == "dryrun") { dryRun = true; }
       else if (a == "quiet") { quiet = true; }
+      else if (a == "logdays" && i + 1 < args.Length) { int.TryParse(args[++i], out LogDays); }
+      else if (a == "clearlog") { ClearLog = true; }
       else if (a == "log" && i + 1 < args.Length) { LogPath = args[++i]; }
     }
     bool createdNew = false;
@@ -158,11 +198,42 @@ static class Keeper {
     try {
       Directory.CreateDirectory(Path.GetDirectoryName(LogPath));
     } catch { }
+    if (ClearLog) { try { File.Delete(LogPath); } catch { } }
+    RotateLog();
     if (quiet) { /* kept for compatibility: file logging still on */ }
     string st = Start();
     if (!st.StartsWith("ok")) { W("FATAL " + st); return 2; }
+
+    // system tray icon (same artwork as the exe icon) with an Open log / Exit menu
+    try {
+      Icon appIcon = Icon.ExtractAssociatedIcon(Process.GetCurrentProcess().MainModule.FileName);
+      tray = new NotifyIcon();
+      tray.Icon = appIcon ?? SystemIcons.Application;
+      tray.Text = "MSFS Cursor Keeper";
+      tray.Visible = true;
+      ContextMenuStrip menu = new ContextMenuStrip();
+      ToolStripMenuItem miLog = new ToolStripMenuItem("Open log");
+      miLog.Click += delegate {
+        try { Process.Start(new ProcessStartInfo(LogPath) { UseShellExecute = true }); }
+        catch { try { Process.Start("explorer.exe", "/select,\"" + LogPath + "\""); } catch { } }
+      };
+      ToolStripMenuItem miExit = new ToolStripMenuItem("Exit");
+      miExit.Click += delegate {
+        W("stop: exit requested from tray");
+        HideTray();
+        Environment.Exit(0);
+      };
+      menu.Items.Add(miLog);
+      menu.Items.Add(new ToolStripSeparator());
+      menu.Items.Add(miExit);
+      tray.ContextMenuStrip = menu;
+    } catch (Exception tex) {
+      tray = null;
+      W("tray icon unavailable: " + tex.Message);
+    }
+
     string mode = dryRun ? "DRY-RUN" : "LIVE";
-    W("start v" + Version + " mode=" + mode + " nudgeGapMs=" + gap + " maxMinutes=" + maxMin + " maxSeconds=" + maxSec + " " + st + " exe=" + Process.GetCurrentProcess().MainModule.FileName);
+    W("start v" + Version + " mode=" + mode + " nudgeGapMs=" + gap + " maxMinutes=" + maxMin + " maxSeconds=" + maxSec + " logDays=" + LogDays + " clearLog=" + ClearLog + " " + st + " exe=" + Process.GetCurrentProcess().MainModule.FileName);
     DateTime t0 = DateTime.Now;
     int nNudge = 0;
     DateTime lastIgnoreLog = DateTime.MinValue;
@@ -174,6 +245,7 @@ static class Keeper {
       DateTime now = DateTime.Now;
       if (maxMin > 0 && (now - t0).TotalMinutes >= maxMin) { W("stop: time limit reached"); break; }
       if (maxSec > 0 && (now - t0).TotalSeconds >= maxSec) { W("stop: time limit reached"); break; }
+      if (DateTime.Now.Date != lastRotationDate) { lastRotationDate = DateTime.Now.Date; RotateLog(); }
       try { if (game != null && game.HasExited) game = null; } catch { game = null; }
       if (game == null && now >= nextGameQuery) {
         nextGameQuery = now.AddSeconds(1);
@@ -204,6 +276,7 @@ static class Keeper {
       }
       Thread.Sleep(15);
     }
+    HideTray();
     W("end nudges=" + nNudge);
     if (mx != null) { try { mx.ReleaseMutex(); } catch { } }
     return 0;
