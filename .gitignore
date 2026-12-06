@@ -1,12 +1,13 @@
 # workspace-internal docs, not part of the public repo
 README-ru.md
 flightsim-to-description.md
+false-positive-reports.md
 *.log
 
 # the binary is distributed via GitHub Releases, not the source tree
 msfs-cursor-keeper.exe
 
 # local release artifacts (live on flightsim.to and GitHub Releases)
-cursor-keeper-v2.3.0.0.zip
+cursor-keeper-v*.zip
 cursor-keeper-cover.png
 Screenshot*.png

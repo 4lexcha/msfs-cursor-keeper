@@ -1,10 +1,11 @@
-// MSFS 2024 Cursor Keeper v2.1 - standalone build.
+// MSFS 2024 Cursor Keeper v2.3.1 - standalone build.
 // Event-driven: resets the sim's mouse-inactivity timer by injecting a 1 px move-and-return
 // whenever the LEFT mouse button is pressed or the wheel is scrolled while MSFS 2024 is the
 // foreground window (pointer over it, right button not held). No periodic keeping: without
 // clicks/scrolls the cursor behaves exactly as vanilla. Injected events (hDevice=NULL) never
 // count as input here, so the tool cannot re-trigger itself. Self-exits ~60 s after the sim closes.
-// Build: csc /nologo /target:winexe /out:msfs-cursor-keeper.exe keeper.cs
+// Build: csc /nologo /target:winexe /win32icon:icon.ico /win32manifest:keeper.manifest
+//        /out:msfs-cursor-keeper.exe keeper.cs keeper-attrs.cs
 using System;
 using System.Diagnostics;
 using System.Drawing;
@@ -47,7 +48,6 @@ static class Keeper {
   [DllImport("user32.dll")] static extern bool TranslateMessage(ref MSG lpMsg);
   [DllImport("user32.dll")] static extern IntPtr DispatchMessageW(ref MSG lpMsg);
   [DllImport("user32.dll", SetLastError = true)] static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
-  [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vKey);
   [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT p);
   [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
@@ -58,13 +58,14 @@ static class Keeper {
   static object Gate = new object();
   static int PendLMB = 0;
   static int PendWheel = 0;
+  static int RmbDown = 0;   // right-button state, tracked from raw input button flags
   static string LogPath = "";
   static object LogLock = new object();
   static NotifyIcon tray = null;
   static int LogDays = 30;
   static bool ClearLog = false;
   static DateTime lastRotationDate = DateTime.Now.Date;
-  const string Version = "2.3";
+  const string Version = "2.3.1";
 
   static IntPtr WndProc(IntPtr h, uint msg, IntPtr wParam, IntPtr lParam) {
     if (msg == 0x00FF) {
@@ -79,6 +80,8 @@ static class Keeper {
             short bf = Marshal.ReadInt16(buf, 28);               // RAWMOUSE.ulButtons
             if ((bf & 0x0001) != 0) { Interlocked.Increment(ref PendLMB); }     // left button DOWN
             if ((bf & 0x0600) != 0) { Interlocked.Increment(ref PendWheel); }   // wheel / h-wheel
+            if ((bf & 0x0008) != 0) { Interlocked.Exchange(ref RmbDown, 1); }   // right button DOWN
+            if ((bf & 0x0010) != 0) { Interlocked.Exchange(ref RmbDown, 0); }   // right button UP
           }
         }
         Marshal.FreeHGlobal(buf);
@@ -94,7 +97,7 @@ static class Keeper {
     wc.cbSize = (uint)Marshal.SizeOf(typeof(WNDCLASSEX));
     wc.lpfnWndProc = keepAlive;
     wc.hInstance = hInst;
-    wc.lpszClassName = "MSFS_CursorKeeper_" + Guid.NewGuid().ToString("N");
+    wc.lpszClassName = "MSFS_CursorKeeper_WndClass";   // fixed name: no per-run randomness
     if (RegisterClassExW(ref wc) == 0) return "RegisterClass failed err=" + Marshal.GetLastWin32Error();
     IntPtr hwnd = CreateWindowExW(0, wc.lpszClassName, "msfs-cursor-keeper", 0, 0, 0, 0, 0, IntPtr.Zero, IntPtr.Zero, hInst, IntPtr.Zero);
     if (hwnd == IntPtr.Zero) return "CreateWindow failed err=" + Marshal.GetLastWin32Error();
@@ -124,7 +127,7 @@ static class Keeper {
 
   static uint ForegroundPid() { uint pid = 0; GetWindowThreadProcessId(GetForegroundWindow(), out pid); return pid; }
   static uint UnderCursorPid() { POINT p; GetCursorPos(out p); uint pid = 0; GetWindowThreadProcessId(WindowFromPoint(p), out pid); return pid; }
-  static bool RButtonDown() { return (GetAsyncKeyState(0x02) & 0x8000) != 0; }
+  static bool RButtonDown() { return Interlocked.CompareExchange(ref RmbDown, 0, 0) != 0; }
 
   static int Nudge(int gapMs) {
     INPUT[] a = new INPUT[1];
