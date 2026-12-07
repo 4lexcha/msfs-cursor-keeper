@@ -24,7 +24,7 @@ matters.
   is held.
 - **No feedback loops.** Reads Raw Input and can tell its own 1-px reset from your real
   mouse. Never injects clicks, never fights your aim.
-- **Self-contained.** A single ~19 KB executable: no runtimes, no scripts, no DLL
+- **Self-contained.** A single ~23 KB executable: no runtimes, no scripts, no DLL
   injection.
 - **Visible in the tray.** While running it shows a small plane-and-cursor icon in the
   system tray; right-click gives **Open log** / **Exit**.
