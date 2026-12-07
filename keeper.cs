@@ -1,4 +1,4 @@
-// MSFS 2024 Cursor Keeper v2.3.1 - standalone build.
+// MSFS 2024 Cursor Keeper v2.3.2 - standalone build.
 // Event-driven: resets the sim's mouse-inactivity timer by injecting a 1 px move-and-return
 // whenever the LEFT mouse button is pressed or the wheel is scrolled while MSFS 2024 is the
 // foreground window (pointer over it, right button not held). No periodic keeping: without
@@ -48,6 +48,7 @@ static class Keeper {
   [DllImport("user32.dll")] static extern bool TranslateMessage(ref MSG lpMsg);
   [DllImport("user32.dll")] static extern IntPtr DispatchMessageW(ref MSG lpMsg);
   [DllImport("user32.dll", SetLastError = true)] static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
+  [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vKey);
   [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT p);
   [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
@@ -58,14 +59,13 @@ static class Keeper {
   static object Gate = new object();
   static int PendLMB = 0;
   static int PendWheel = 0;
-  static int RmbDown = 0;   // right-button state, tracked from raw input button flags
   static string LogPath = "";
   static object LogLock = new object();
   static NotifyIcon tray = null;
   static int LogDays = 30;
   static bool ClearLog = false;
   static DateTime lastRotationDate = DateTime.Now.Date;
-  const string Version = "2.3.1";
+  const string Version = "2.3.2";
 
   static IntPtr WndProc(IntPtr h, uint msg, IntPtr wParam, IntPtr lParam) {
     if (msg == 0x00FF) {
@@ -80,8 +80,6 @@ static class Keeper {
             short bf = Marshal.ReadInt16(buf, 28);               // RAWMOUSE.ulButtons
             if ((bf & 0x0001) != 0) { Interlocked.Increment(ref PendLMB); }     // left button DOWN
             if ((bf & 0x0600) != 0) { Interlocked.Increment(ref PendWheel); }   // wheel / h-wheel
-            if ((bf & 0x0008) != 0) { Interlocked.Exchange(ref RmbDown, 1); }   // right button DOWN
-            if ((bf & 0x0010) != 0) { Interlocked.Exchange(ref RmbDown, 0); }   // right button UP
           }
         }
         Marshal.FreeHGlobal(buf);
@@ -127,7 +125,10 @@ static class Keeper {
 
   static uint ForegroundPid() { uint pid = 0; GetWindowThreadProcessId(GetForegroundWindow(), out pid); return pid; }
   static uint UnderCursorPid() { POINT p; GetCursorPos(out p); uint pid = 0; GetWindowThreadProcessId(WindowFromPoint(p), out pid); return pid; }
-  static bool RButtonDown() { return Interlocked.CompareExchange(ref RmbDown, 0, 0) != 0; }
+  // Live async state, not raw-input tracking: v2.3.1 tracked button flags here and a missed
+  // right-button UP event (queue overflow under load, or driver re-injection with hDevice=NULL)
+  // stuck the free-look gate at "held" for the whole session. GetAsyncKeyState cannot get stuck.
+  static bool RButtonDown() { return (GetAsyncKeyState(0x02) & 0x8000) != 0; }
 
   static int Nudge(int gapMs) {
     INPUT[] a = new INPUT[1];

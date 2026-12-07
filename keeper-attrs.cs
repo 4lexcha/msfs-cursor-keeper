@@ -9,5 +9,5 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyCopyright("Copyright (c) Alexander Chaykin, 2026. MIT License. Sources: github.com/4lexcha/msfs-cursor-keeper")]
 [assembly: AssemblyTrademark("")]
 [assembly: Guid("fc0a6b62-8d2d-4c03-979f-facfa84cc42a")]
-[assembly: AssemblyVersion("2.3.1.0")]
-[assembly: AssemblyFileVersion("2.3.1.0")]
+[assembly: AssemblyVersion("2.3.2.0")]
+[assembly: AssemblyFileVersion("2.3.2.0")]
